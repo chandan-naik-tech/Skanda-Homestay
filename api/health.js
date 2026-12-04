@@ -1,6 +1,7 @@
 // Vercel serverless function: GET /api/health
 import { mailSettings } from '../backend/enquiry.mjs';
 import { dbSettings } from '../backend/db.mjs';
+import { adminSettings } from '../backend/admin.mjs';
 
 export default function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -12,5 +13,6 @@ export default function handler(req, res) {
     ok: true,
     emailConfigured: mailSettings().configured,
     dbConfigured: dbSettings().configured,
+    adminConfigured: adminSettings().configured,
   });
 }
