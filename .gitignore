@@ -2,4 +2,5 @@ node_modules/
 frontend/dist/
 # holds the Gmail app password: never upload
 backend/email-settings.txt
+backend/site-content.local.json
 .env

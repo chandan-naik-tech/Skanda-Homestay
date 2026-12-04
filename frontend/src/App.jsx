@@ -15,6 +15,7 @@ import Reviews from './components/Reviews.jsx';
 import Booking from './components/Booking.jsx';
 import Contact from './components/Contact.jsx';
 import Footer from './components/Footer.jsx';
+import Admin from './components/Admin.jsx';
 import { NotFound, Privacy, Terms } from './components/Legal.jsx';
 
 function Home() {
@@ -56,6 +57,7 @@ export default function App() {
 
   let page;
   if (path === '/') page = <Home />;
+  else if (path === '/admin') page = <Admin />;
   else if (path === '/privacy') page = <Privacy />;
   else if (path === '/terms') page = <Terms />;
   else page = <NotFound />;

@@ -1,6 +1,12 @@
-// Neon PostgreSQL storage for "Check availability" enquiries.
+// Neon PostgreSQL storage for enquiries, photo catalog/uploads, and admin-editable site content.
 // Uses @neondatabase/serverless over HTTPS so it works identically in Node.js and Vercel serverless functions.
 import { neon } from '@neondatabase/serverless';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+export const LOCAL_CONTENT_FILE = join(here, 'site-content.local.json');
 
 const schemaPromises = new Map();
 
@@ -13,7 +19,7 @@ export function dbSettings(env = process.env) {
   };
 }
 
-/** Ensures the enquiries table and index exist (runs once per connection string per process). */
+/** Ensures enquiries, photos, and site_content tables exist (runs once per connection string per process). */
 export function ensureSchema(sql, cacheKey = 'default') {
   if (!schemaPromises.has(cacheKey)) {
     const p = (async () => {
@@ -35,6 +41,32 @@ export function ensureSchema(sql, cacheKey = 'default') {
         )
       `;
       await sql`CREATE INDEX IF NOT EXISTS idx_enquiries_created_at ON enquiries (created_at DESC)`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS photos (
+          id TEXT PRIMARY KEY,
+          filename TEXT NOT NULL,
+          url TEXT NOT NULL,
+          thumb_url TEXT NOT NULL DEFAULT '',
+          category TEXT NOT NULL,
+          width INTEGER NOT NULL DEFAULT 0,
+          height INTEGER NOT NULL DEFAULT 0,
+          alt TEXT NOT NULL DEFAULT '',
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          mime_type TEXT NOT NULL DEFAULT '',
+          image_data TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `;
+      await sql`ALTER TABLE photos ADD COLUMN IF NOT EXISTS mime_type TEXT NOT NULL DEFAULT ''`;
+      await sql`ALTER TABLE photos ADD COLUMN IF NOT EXISTS image_data TEXT NOT NULL DEFAULT ''`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_photos_sort_order ON photos (sort_order ASC)`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS site_content (
+          id TEXT PRIMARY KEY,
+          content JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `;
     })().catch((err) => {
       schemaPromises.delete(cacheKey);
       throw err;
@@ -44,12 +76,20 @@ export function ensureSchema(sql, cacheKey = 'default') {
   return schemaPromises.get(cacheKey);
 }
 
+/** Returns a configured Neon SQL client or null when DATABASE_URL is not set. */
+export function getSql(env = process.env, sqlClient) {
+  if (sqlClient) return { sql: sqlClient, cacheKey: 'custom' };
+  const settings = dbSettings(env);
+  if (!settings.configured) return null;
+  return { sql: neon(settings.url), cacheKey: settings.url };
+}
+
 /** Saves a validated enquiry into Neon PostgreSQL and returns { id, created_at }. */
 export async function saveEnquiry(enquiry, { env = process.env, ip = 'unknown', emailSent = false, sqlClient } = {}) {
-  const settings = dbSettings(env);
-  if (!sqlClient && !settings.configured) return null;
-  const sql = sqlClient || neon(settings.url);
-  await ensureSchema(sql, sqlClient ? 'custom' : settings.url);
+  const client = getSql(env, sqlClient);
+  if (!client) return null;
+  const { sql, cacheKey } = client;
+  await ensureSchema(sql, cacheKey);
   const rows = await sql`
     INSERT INTO enquiries (name, phone, email, check_in, check_out, adults, children, requirements, accepts_rules, ip, email_sent)
     VALUES (
@@ -70,11 +110,69 @@ export async function saveEnquiry(enquiry, { env = process.env, ip = 'unknown', 
   return rows[0] || null;
 }
 
-/** Marks an existing enquiry row as emailed after SMTP succeeds. */
-export async function markEnquiryEmailed(id, { env = process.env, sqlClient } = {}) {
-  if (!id) return;
-  const settings = dbSettings(env);
-  if (!sqlClient && !settings.configured) return;
-  const sql = sqlClient || neon(settings.url);
-  await sql`UPDATE enquiries SET email_sent = TRUE WHERE id = ${id}`;
+/** Lists stored enquiries newest first. */
+export async function listEnquiries({ env = process.env, sqlClient, limit = 200 } = {}) {
+  const client = getSql(env, sqlClient);
+  if (!client) return { source: 'none', enquiries: [] };
+  await ensureSchema(client.sql, client.cacheKey);
+  const rows = await client.sql`
+    SELECT id, name, phone, email, check_in, check_out, adults, children, requirements, email_sent, created_at
+    FROM enquiries
+    ORDER BY created_at DESC, id DESC
+    LIMIT ${limit}
+  `;
+  return { source: 'neon', enquiries: rows };
+}
+
+/** Deletes an enquiry by ID. */
+export async function deleteEnquiry(id, { env = process.env, sqlClient } = {}) {
+  const client = getSql(env, sqlClient);
+  if (!client) return false;
+  await ensureSchema(client.sql, client.cacheKey);
+  await client.sql`DELETE FROM enquiries WHERE id = ${Number(id)}`;
+  return true;
+}
+
+/** Reads admin-edited site content overrides from Neon PostgreSQL (or local file fallback when unconfigured). */
+export async function getSiteContent({ env = process.env, sqlClient, localFile = LOCAL_CONTENT_FILE } = {}) {
+  const client = getSql(env, sqlClient);
+  if (!client) {
+    if (!localFile || !existsSync(localFile)) return null;
+    try { return JSON.parse(readFileSync(localFile, 'utf8')); } catch { return null; }
+  }
+  await ensureSchema(client.sql, client.cacheKey);
+  const rows = await client.sql`SELECT content FROM site_content WHERE id = 'main' LIMIT 1`;
+  if (!rows.length) return null;
+  const val = rows[0].content;
+  return typeof val === 'string' ? JSON.parse(val) : val;
+}
+
+/** Saves admin-edited site content overrides to Neon PostgreSQL (or local file fallback). */
+export async function saveSiteContent(content, { env = process.env, sqlClient, localFile = LOCAL_CONTENT_FILE } = {}) {
+  const client = getSql(env, sqlClient);
+  if (!client) {
+    if (!localFile) return false;
+    writeFileSync(localFile, JSON.stringify(content, null, 2), 'utf8');
+    return true;
+  }
+  await ensureSchema(client.sql, client.cacheKey);
+  const json = JSON.stringify(content);
+  await client.sql`
+    INSERT INTO site_content (id, content, updated_at)
+    VALUES ('main', ${json}::jsonb, NOW())
+    ON CONFLICT (id) DO UPDATE SET content = EXCLUDED.content, updated_at = NOW()
+  `;
+  return true;
+}
+
+/** Clears admin-edited site content overrides back to defaults. */
+export async function resetSiteContent({ env = process.env, sqlClient, localFile = LOCAL_CONTENT_FILE } = {}) {
+  const client = getSql(env, sqlClient);
+  if (!client) {
+    if (localFile && existsSync(localFile)) rmSync(localFile, { force: true });
+    return true;
+  }
+  await ensureSchema(client.sql, client.cacheKey);
+  await client.sql`DELETE FROM site_content WHERE id = 'main'`;
+  return true;
 }

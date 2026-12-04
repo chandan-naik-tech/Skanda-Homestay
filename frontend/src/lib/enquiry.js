@@ -134,7 +134,7 @@ export async function sendEnquiry(values, brandName, endpoint, { fetchImpl = glo
     const r = await post(fetchImpl, backendUrl, backendPayload(values), timeoutMs);
     if (r && r.res.ok && r.body && r.body.ok === true) return { ok: true };
     if (!r) details.push('Website backend: not reachable.');
-    else if (r.res.status === 503) details.push('Website backend: the host email is not connected yet (see backend/README.md).');
+    else if (r.res.status === 503) details.push('Website backend: the host email is not connected yet and no database is configured (see backend/README.md).');
     else if (r.res.status === 404 || r.res.status === 405 || (r.res.ok && !r.body)) details.push('Website backend: not installed on this address (a static host or an old copy of the site).');
     else details.push(`Website backend: answered ${r.res.status}${said(r)}`);
     // 400 = the backend says the details are wrong, 429 = too many tries: sending the same thing elsewhere would not help

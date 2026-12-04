@@ -57,6 +57,7 @@ export default function Footer() {
         <ul>
           <li><Link to="/privacy">Privacy policy</Link></li>
           <li><Link to="/terms">Terms and conditions</Link></li>
+          <li><Link to="/admin">Admin</Link></li>
         </ul>
       </div>
     </footer>

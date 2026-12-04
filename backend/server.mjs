@@ -1,11 +1,22 @@
-// The homestay backend: serves the website and receives "Check availability" enquiries, emailing them and storing them in Neon PostgreSQL.
-// No admin page, no login. Run it with start.bat (Windows) / ./start.sh (Mac, Linux), or: node backend/server.mjs
+// The homestay backend: serves the website, receives "Check availability" enquiries, serves photos, and powers the /admin portal.
+// Run it with start.bat (Windows) / ./start.sh (Mac, Linux), or: node backend/server.mjs
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleEnquiry, mailSettings } from './enquiry.mjs';
 import { dbSettings } from './db.mjs';
+import { listPhotos, resolvePhoto } from './photos.mjs';
+import {
+  adminSettings,
+  handleAdminContent,
+  handleAdminEnquiries,
+  handleAdminLogin,
+  handleAdminLogout,
+  handleAdminPhotos,
+  handleAdminSession,
+  handlePublicContent,
+} from './admin.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -26,7 +37,10 @@ const types = {
   '.json': 'application/json', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
 };
-const json = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
+const json = (res, status, body, extraHeaders = {}) => {
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extraHeaders });
+  res.end(JSON.stringify(body));
+};
 
 function readBody(req, limit = 20000) {
   return new Promise((resolve, reject) => {
@@ -37,13 +51,47 @@ function readBody(req, limit = 20000) {
   });
 }
 
-/** Creates the HTTP server. `dist` is the built website folder. `env` and `save` can be replaced in tests. */
-export function createApp({ dist, env = process.env, send, save } = {}) {
+async function parseJson(req, limit = 20000) {
+  const raw = await readBody(req, limit);
+  return raw ? JSON.parse(raw) : {};
+}
+
+/** Creates the HTTP server. `dist` is the built website folder. `env`, `send`, `save`, and `photos` can be replaced in tests. */
+export function createApp({ dist, env = process.env, send, save, photos, localContentFile } = {}) {
   return createServer(async (req, res) => {
     try {
-      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+      const parsed = new URL(req.url || '/', 'http://localhost');
+      const urlPath = decodeURIComponent(parsed.pathname);
+      const query = Object.fromEntries(parsed.searchParams.entries());
 
-      if (urlPath === '/api/health') return json(res, 200, { ok: true, emailConfigured: mailSettings(env).configured, dbConfigured: dbSettings(env).configured });
+      if (urlPath === '/api/health') {
+        return json(res, 200, {
+          ok: true,
+          emailConfigured: mailSettings(env).configured,
+          dbConfigured: dbSettings(env).configured,
+          adminConfigured: adminSettings(env).configured,
+        });
+      }
+
+      if (urlPath === '/api/content') {
+        if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return json(res, 405, { ok: false, error: 'method' }); }
+        const out = await handlePublicContent({ env, localFile: localContentFile });
+        return json(res, out.status, out.json);
+      }
+
+      if (urlPath === '/api/photos') {
+        if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return json(res, 405, { ok: false, error: 'method' }); }
+        const data = photos ? await photos() : await listPhotos({ env });
+        return json(res, 200, { ok: true, ...data });
+      }
+
+      if (urlPath.startsWith('/api/photos/')) {
+        if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return json(res, 405, { ok: false, error: 'method' }); }
+        const resolved = await resolvePhoto(urlPath.slice('/api/photos/'.length), { env });
+        if (!resolved) return json(res, 404, { ok: false, error: 'not-found' });
+        res.writeHead(200, { 'Content-Type': resolved.contentType, 'Cache-Control': 'public, max-age=3600' });
+        return res.end(resolved.buffer);
+      }
 
       if (urlPath === '/api/enquiry') {
         if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return json(res, 405, { ok: false, error: 'method' }); }
@@ -53,6 +101,44 @@ export function createApp({ dist, env = process.env, send, save } = {}) {
         const out = await handleEnquiry(body, { env, ip, send, ...(save ? { save } : {}) });
         return json(res, out.status, out.json);
       }
+
+      if (urlPath === '/api/admin/session') {
+        const out = handleAdminSession({ headers: req.headers, env });
+        return json(res, out.status, out.json);
+      }
+      if (urlPath === '/api/admin/login') {
+        if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return json(res, 405, { ok: false, error: 'method' }); }
+        let body;
+        try { body = await parseJson(req); } catch (e) { return json(res, e.tooLarge ? 413 : 400, { ok: false, error: 'invalid' }); }
+        const out = handleAdminLogin(body, { headers: req.headers, env });
+        return json(res, out.status, out.json, out.headers);
+      }
+      if (urlPath === '/api/admin/logout') {
+        if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return json(res, 405, { ok: false, error: 'method' }); }
+        const out = handleAdminLogout({ headers: req.headers });
+        return json(res, out.status, out.json, out.headers);
+      }
+      if (urlPath === '/api/admin/content') {
+        let body = null;
+        if (req.method === 'PUT' || req.method === 'POST') {
+          try { body = await parseJson(req, 512 * 1024); } catch (e) { return json(res, e.tooLarge ? 413 : 400, { ok: false, error: 'invalid' }); }
+        }
+        const out = await handleAdminContent(req.method, body, { headers: req.headers, env, localFile: localContentFile });
+        return json(res, out.status, out.json);
+      }
+      if (urlPath === '/api/admin/photos') {
+        let body = null;
+        if (req.method === 'POST' || req.method === 'PUT' || req.method === 'DELETE') {
+          try { body = await parseJson(req, 6 * 1024 * 1024); } catch (e) { return json(res, e.tooLarge ? 413 : 400, { ok: false, error: 'invalid', message: e.tooLarge ? 'Image is too large (max 3.5 MB).' : 'Invalid JSON.' }); }
+        }
+        const out = await handleAdminPhotos(req.method, body, query, { headers: req.headers, env });
+        return json(res, out.status, out.json);
+      }
+      if (urlPath === '/api/admin/enquiries') {
+        const out = await handleAdminEnquiries(req.method, query, { headers: req.headers, env });
+        return json(res, out.status, out.json);
+      }
+
       if (urlPath.startsWith('/api/')) return json(res, 404, { ok: false, error: 'not-found' });
 
       const file = normalize(join(dist, urlPath));
@@ -61,7 +147,7 @@ export function createApp({ dist, env = process.env, send, save } = {}) {
         return createReadStream(file).pipe(res);
       }
       if (extname(urlPath)) { res.writeHead(404); return res.end('Not found'); }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); // pages such as /privacy
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); // pages such as /privacy, /admin
       createReadStream(join(dist, 'index.html')).pipe(res);
     } catch {
       if (!res.headersSent) json(res, 500, { ok: false, error: 'server' }); else res.end();
@@ -84,6 +170,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === normalize(process.argv
   const port = Number(process.env.PORT || 8000);
   if (!existsSync(join(dist, 'index.html'))) { console.log('The website is not built yet. Run start.bat / ./start.sh once, or: cd frontend && npm install && npm run build'); process.exit(1); }
   listen(createApp({ dist }), port, process.env.HOST || '127.0.0.1')
-    .then(() => console.log(`Website and backend running at http://${process.env.HOST || '127.0.0.1'}:${port}  (email ${mailSettings().configured ? 'connected' : 'NOT connected yet'}, db ${dbSettings().configured ? 'connected' : 'NOT connected yet'})`))
+    .then(() => console.log(`Website and backend running at http://${process.env.HOST || '127.0.0.1'}:${port}  (email ${mailSettings().configured ? 'connected' : 'NOT connected'}, db ${dbSettings().configured ? 'connected' : 'NOT connected'}, admin ${adminSettings().configured ? 'ready' : 'NOT configured'})`))
     .catch((e) => { console.log(`PROBLEM: ${e.message}`); process.exit(1); });
 }

@@ -6,11 +6,13 @@ This small backend receives the **Check availability** enquiry, emails it to the
 |---|---|
 | `server.mjs` | Serves the website and answers `POST /api/enquiry` when you run `start.bat` / `./start.sh` |
 | `enquiry.mjs` | Checks the enquiry (dates, phone, email, spam trap, 5 per 10 minutes per visitor), emails the host, and saves to Neon PostgreSQL |
-| `db.mjs` | Connects to Neon PostgreSQL via `@neondatabase/serverless`, creates the `enquiries` table automatically, and inserts enquiries |
-| `schema.sql` | SQL definition of the `enquiries` table (for reference or manual setup in Neon SQL Editor) |
+| `db.mjs` | Connects to Neon PostgreSQL via `@neondatabase/serverless`, creates the `enquiries` and `photos` tables automatically, and stores enquiries |
+| `photos.mjs` | Photo catalog (`backend/photos/`), Neon PostgreSQL `photos` sync, and safe file serving (`GET /api/photos`, `GET /api/photos/:name`) |
+| `schema.sql` | SQL definition of the `enquiries` and `photos` tables (for reference or manual setup in Neon SQL Editor) |
 | `smtp.mjs` | Sends the email over SMTP (Gmail by default); needs no extra packages |
 | `email-settings.example.txt` | The template. `setup-email.bat` makes your private `email-settings.txt` from it (never uploaded to GitHub or Vercel) |
-| `../api/enquiry.js` | The same backend as a Vercel function, so it also works on Vercel |
+| `../api/enquiry.js` | Vercel function for `POST /api/enquiry` |
+| `../api/photos.js`, `../api/photos/[name].js`, `../api/health.js` | Vercel functions for `GET /api/photos`, `GET /api/photos/:name`, and `GET /api/health` |
 
 ## Connect Neon PostgreSQL
 

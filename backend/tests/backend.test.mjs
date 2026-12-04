@@ -141,7 +141,7 @@ test('http server: API routes, static files, SPA fallback, bad input', async () 
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (body, raw) => fetch(`${base}/api/enquiry`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: raw ?? JSON.stringify(body) });
   try {
-    assert.deepEqual(await (await fetch(`${base}/api/health`)).json(), { ok: true, emailConfigured: true, dbConfigured: false });
+    assert.deepEqual(await (await fetch(`${base}/api/health`)).json(), { ok: true, emailConfigured: true, dbConfigured: false, adminConfigured: false });
     assert.equal((await fetch(`${base}/api/enquiry`)).status, 405);
     assert.equal((await fetch(`${base}/api/nothing`)).status, 404);
     assert.equal((await post(null, '{bad json')).status, 400);
@@ -230,11 +230,66 @@ test('neon db: settings detection, schema creation, and enquiry persistence', as
   const enquiry = checkEnquiry(good, TODAY).enquiry;
   const row = await saveEnquiry(enquiry, { env: { DATABASE_URL: 'postgres://u:p@h/db' }, ip: '1.2.3.4', emailSent: true, sqlClient: mockSql });
   assert.deepEqual(row, { id: 42, created_at: '2026-12-04T00:00:00Z' });
-  assert.equal(queries.length, 3); // CREATE TABLE, CREATE INDEX, INSERT
+  assert.equal(queries.length, 8); // 7 schema statements + INSERT
   assert.match(queries[0].sql, /^CREATE TABLE IF NOT EXISTS enquiries/);
   assert.match(queries[1].sql, /^CREATE INDEX IF NOT EXISTS idx_enquiries_created_at/);
-  assert.match(queries[2].sql, /^INSERT INTO enquiries/);
-  assert.deepEqual(queries[2].values, ['Asha Rao', '+91 98765 43210', 'asha@example.com', '2027-01-10', '2027-01-13', 2, 1, 'Late arrival\nBaby cot', true, '1.2.3.4', true]);
+  assert.match(queries[2].sql, /^CREATE TABLE IF NOT EXISTS photos/);
+  assert.match(queries[6].sql, /^CREATE TABLE IF NOT EXISTS site_content/);
+  assert.match(queries[7].sql, /^INSERT INTO enquiries/);
+  assert.deepEqual(queries[7].values, ['Asha Rao', '+91 98765 43210', 'asha@example.com', '2027-01-10', '2027-01-13', 2, 1, 'Late arrival\nBaby cot', true, '1.2.3.4', true]);
+});
+
+test('backend photos: catalog, Neon sync/listing, and HTTP serving from backend/photos', async () => {
+  const { PHOTO_CATALOG, listPhotos, resolvePhotoFile } = await import('../photos.mjs');
+  assert.equal(PHOTO_CATALOG.length, 17);
+  const catalogRes = await listPhotos({ env: {} });
+  assert.equal(catalogRes.source, 'catalog');
+  assert.equal(catalogRes.photos.length, 17);
+
+  // Neon sync & query
+  const upserts = [];
+  const mockSql = async (strings, ...values) => {
+    const q = strings.join('?').replace(/\s+/g, ' ').trim();
+    if (q.startsWith('INSERT INTO photos')) upserts.push(values[0]);
+    if (q.startsWith('SELECT id, filename')) {
+      return PHOTO_CATALOG.map((p) => ({
+        id: p.id, filename: p.filename, url: p.url, thumb_url: p.thumbUrl,
+        category: p.category, width: p.width, height: p.height, alt: p.alt, sort_order: p.sortOrder,
+      }));
+    }
+    return [];
+  };
+  const neonRes = await listPhotos({ env: { DATABASE_URL: 'postgres://u:p@h/db' }, sqlClient: mockSql });
+  assert.equal(neonRes.source, 'neon');
+  assert.equal(upserts.length, 17);
+  assert.equal(neonRes.photos[0].url, '/api/photos/bedroom-1.jpg');
+
+  // Safe file resolution
+  assert.equal(resolvePhotoFile('../package.json'), null);
+  assert.equal(resolvePhotoFile('missing.jpg'), null);
+  assert.equal(resolvePhotoFile('bedroom-1.jpg')?.contentType, 'image/jpeg');
+
+  // HTTP server photo endpoints
+  const dist = mkdtempSync(join(tmpdir(), 'dist-photos-'));
+  writeFileSync(join(dist, 'index.html'), '<h1>site</h1>');
+  const server = createApp({ dist, env: {} });
+  await listen(server, 0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const listRes = await fetch(`${base}/api/photos`);
+    assert.equal(listRes.status, 200);
+    const listBody = await listRes.json();
+    assert.equal(listBody.ok, true);
+    assert.equal(listBody.photos.length, 17);
+
+    const imgRes = await fetch(`${base}/api/photos/bedroom-1.jpg`);
+    assert.equal(imgRes.status, 200);
+    assert.equal(imgRes.headers.get('content-type'), 'image/jpeg');
+    assert.ok((await imgRes.arrayBuffer()).byteLength > 1000);
+
+    assert.equal((await fetch(`${base}/api/photos/..%2Fpackage.json`)).status, 404);
+    assert.equal((await fetch(`${base}/api/photos/missing.jpg`)).status, 404);
+  } finally { server.close(); }
 });
 
 test('handleEnquiry with Neon PostgreSQL: stores alongside email, survives db failure when emailed, and supports db-only mode', async () => {
@@ -270,4 +325,74 @@ test('handleEnquiry with Neon PostgreSQL: stores alongside email, survives db fa
   const r5 = await handleEnquiry(good, { env: dbOnlyEnv, ip: 'db-only-fail', save: async () => { throw new Error('db down'); }, today: TODAY, log: () => {} });
   assert.equal(r5.status, 502);
   assert.equal(r5.json.error, 'db-failed');
+});
+
+test('admin portal: login, session cookie, site content CRUD, photo upload, and auth protection', async () => {
+  const { handleAdminPhotos } = await import('../admin.mjs');
+  const dist = mkdtempSync(join(tmpdir(), 'dist-admin-'));
+  const contentFile = join(dist, 'site-content.json');
+  writeFileSync(join(dist, 'index.html'), '<h1>site</h1>');
+
+  const env = { ADMIN_PASSWORD: 'test-secret-password' };
+  const server = createApp({ dist, env, localContentFile: contentFile });
+  await listen(server, 0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    // Unauthenticated checks
+    const s0 = await (await fetch(`${base}/api/admin/session`)).json();
+    assert.deepEqual(s0, { ok: true, configured: true, authenticated: false });
+    assert.equal((await fetch(`${base}/api/admin/content`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, 401);
+    assert.equal((await fetch(`${base}/api/admin/enquiries`)).status, 401);
+    assert.equal((await fetch(`${base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'wrong' }) })).status, 401);
+
+    // Login succeeds and issues HttpOnly cookie
+    const loginRes = await fetch(`${base}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: 'test-secret-password' }),
+    });
+    assert.equal(loginRes.status, 200);
+    const cookie = loginRes.headers.get('set-cookie').split(';')[0];
+    assert.match(cookie, /^skanda_admin=/);
+
+    const s1 = await (await fetch(`${base}/api/admin/session`, { headers: { Cookie: cookie } })).json();
+    assert.deepEqual(s1, { ok: true, configured: true, authenticated: true });
+
+    // Save & read site content overrides
+    const putRes = await fetch(`${base}/api/admin/content`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ brand: { name: 'Updated Homestay' }, hero: { headline: 'New Hero' } }),
+    });
+    assert.equal(putRes.status, 200);
+    const pub = await (await fetch(`${base}/api/content`)).json();
+    assert.equal(pub.content.brand.name, 'Updated Homestay');
+    assert.equal(pub.content.hero.headline, 'New Hero');
+
+    // Reset content overrides
+    assert.equal((await fetch(`${base}/api/admin/content`, { method: 'DELETE', headers: { Cookie: cookie } })).status, 200);
+    assert.equal((await (await fetch(`${base}/api/content`)).json()).content, null);
+
+    // Photo upload validation & Neon persistence (mocked SQL)
+    const badPhoto = await handleAdminPhotos('POST', { filename: 'x.exe', mimeType: 'application/x-msdownload', dataBase64: 'QQ==' }, {}, { headers: { cookie }, env });
+    assert.equal(badPhoto.status, 400);
+
+    const stored = [];
+    const mockSql = async (strings, ...values) => {
+      const q = strings.join('?').replace(/\s+/g, ' ').trim();
+      if (q.startsWith('INSERT INTO photos') && values.length >= 10) stored.push({ id: values[0], filename: values[1], mime: values[8], data: values[9] });
+      return [];
+    };
+    const tinyPngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const up = await handleAdminPhotos(
+      'POST',
+      { filename: 'Room View.png', mimeType: 'image/png', dataBase64: `data:image/png;base64,${tinyPngB64}`, category: 'Bedroom', alt: 'New room', width: 1, height: 1 },
+      {},
+      { headers: { cookie }, env: { ...env, DATABASE_URL: 'postgres://u:p@h/db' }, sqlClient: mockSql, writeLocal: false }
+    );
+    assert.equal(up.status, 200);
+    assert.equal(up.json.photo.url, '/api/photos/room-view.png');
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0].mime, 'image/png');
+  } finally { server.close(); }
 });
