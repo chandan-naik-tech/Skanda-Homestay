@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://kumta-homestay.vercel.app/sitemap.xml
+Sitemap: https://homestay-in-kumta.vercel.app/sitemap.xml
