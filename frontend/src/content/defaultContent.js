@@ -23,16 +23,17 @@ export const defaultContent = {
 
   brand: {
     name: 'Skanda Homestay', // the homestay name (shown everywhere, also in enquiry emails)
-    tagline: 'Best Homestay & Family Accommodation in Kumta',
-    description: 'Looking for the best homestay in Kumta? Skanda Homestay is a trusted family homestay Kumta choice offering clean, affordable accommodation Kumta visitors love, ideal for a peaceful family stay in Kumta, clean rooms, and a convenient stay in Uttara Kannada near Gokarna.',
+    tagline: 'Homestay in Kumta | Best Family Homestay Near Kumta Beach',
+    description: 'Looking for the best homestay in Kumta or a peaceful homestay near me? Skanda Homestay is a trusted family homestay in Kumta near Kumta beach, offering clean rooms and affordable accommodation in Uttara Kannada near Gokarna.',
     logoImage: '', // optional: a logo image of your own (for example '/photos/logo.png') replaces the built-in house-and-wave logo
   },
 
   hero: {
-    headline: 'Skanda Homestay – Kumta',
-    subtext: 'Discover the best homestay in Kumta for families and travellers. Enjoy clean rooms, affordable accommodation in Kumta, and a relaxing family stay near Gokarna in Uttara Kannada.',
+    headline: 'Skanda Homestay – Homestay in Kumta',
+    lines: ['Skanda Homestay', 'Homestay in Kumta'],
+    subtext: 'Discover the best homestay in Kumta for families and travellers. If you are looking for a clean, welcoming homestay near me or a peaceful homestay near Kumta beach, enjoy comfortable rooms at our family homestay in Kumta near Gokarna.',
     image: '/photos/home-front.jpg', // the house, from the front (the owner's own photo)
-    imageAlt: 'Skanda Homestay in Kumta front view with parking, family accommodation in Uttara Kannada near Gokarna',
+    imageAlt: 'Skanda Homestay in Kumta front view – family homestay in Kumta near Kumta beach with parking',
   },
 
   contact: {
@@ -50,15 +51,15 @@ export const defaultContent = {
   about: {
     heading: 'A Peaceful Family Homestay in Kumta',
     imageA: '/photos/bedroom-1.jpg',
-    imageAAlt: 'Spacious and clean rooms in Kumta at Skanda Homestay with comfortable bedding',
+    imageAAlt: 'Spacious and clean rooms at Skanda Homestay – best homestay in Kumta for family accommodation',
     imageB: '/photos/bathroom-1.jpg',
-    imageBAlt: 'Clean and hygienic bathroom at Skanda Homestay Kumta',
+    imageBAlt: 'Clean and hygienic bathroom at Skanda Homestay, family homestay in Kumta',
   },
 
   property: {
-    lead: 'A peaceful, well-maintained family homestay in Kumta offering clean and affordable accommodation in Kumta for families and travellers.',
+    lead: 'A peaceful, well-maintained family homestay in Kumta offering clean rooms and affordable accommodation near Kumta beach for families and travellers.',
     closing:
-      'Whether you are looking for comfortable rooms in Kumta, planning a memorable family stay in Kumta, searching for a homestay near Gokarna, or touring the coast, Skanda Homestay welcomes you for a peaceful stay in Uttara Kannada.',
+      'Whether you are searching for a reliable homestay near me in Uttara Kannada, comparing options for the best homestay in Kumta, or looking for a serene homestay near Kumta beach and Gokarna, Skanda Homestay welcomes your family home.',
     accommodation: 'Family Homestay in Kumta',
     bedrooms: '2 bedrooms', // updated to 2 bedrooms
     livingArea: 'Well maintained, with good space available',
@@ -121,9 +122,9 @@ export const defaultContent = {
     { id: 'g-bedroom-2', src: '/photos/bedroom-2.jpg', thumb: '', width: 689, height: 955, alt: 'Second bedroom with comfortable bedding for family stay in Kumta', category: 'Bedroom' },
     { id: 'g-kitchen-1', src: '/photos/kitchen-1.jpg', thumb: '', width: 738, height: 544, alt: 'Kitchen corner with a black granite counter, brown cabinets, a sink and a tiled wall', category: 'Kitchen' },
     { id: 'g-bathroom-1', src: '/photos/bathroom-1.jpg', thumb: '', width: 960, height: 1280, alt: 'Bathroom with white and blue tiles, a toilet, a wall-mounted water heater, a shower and a wooden door', category: 'Bathroom' },
-    { id: 'g-exterior-1', src: '/photos/home-front.jpg', thumb: '/photos/home-front-md.jpg', width: 1600, height: 1197, alt: 'Skanda Homestay front view – best homestay in Kumta with parking and peaceful surroundings in Uttara Kannada', category: 'Exterior' },
+    { id: 'g-exterior-1', src: '/photos/home-front.jpg', thumb: '/photos/home-front-md.jpg', width: 1600, height: 1197, alt: 'Skanda Homestay front view – best homestay in Kumta near Kumta beach with parking in Uttara Kannada', category: 'Exterior' },
     { id: 'g-nearby-1', src: '/photos/gokarna-trek.jpg', thumb: '', width: 500, height: 889, alt: 'Gokarna beach trek nearby – stay at Skanda Homestay, a convenient homestay near Gokarna', category: 'Nearby' },
-    { id: 'g-nearby-2', src: '/photos/vannalli-beach.jpg', thumb: '', width: 335, height: 597, alt: 'Vannalli Beach: green cliff-top meadow looking out over rocks and the sea near Kumta', category: 'Nearby' },
+    { id: 'g-nearby-2', src: '/photos/vannalli-beach.jpg', thumb: '', width: 335, height: 597, alt: 'Vannalli Beach, Kumta: scenic cliff-top meadow and sea near our homestay near Kumta beach', category: 'Nearby' },
     { id: 'g-nearby-3', src: '/photos/murdeshwar-shiva.jpg', thumb: '', width: 387, height: 516, alt: 'Large seated Shiva statue by the sea at Murdeshwar – popular attraction during your stay in Uttara Kannada', category: 'Nearby' },
     { id: 'g-nearby-4', src: '/photos/gunavanteshwara-temple.jpg', thumb: '', width: 480, height: 640, alt: 'Sri Gunavanteshwara Temple with a decorated entrance and a tall flower-decked pillar', category: 'Nearby' },
     { id: 'g-nearby-5', src: '/photos/idagunji-temple.jpg', thumb: '', width: 387, height: 516, alt: 'Shri Idagunji Ganapathi Temple: the carved gateway and signboard', category: 'Nearby' },
@@ -136,14 +137,14 @@ export const defaultContent = {
 
   story: {
     heading: 'More Than Just a Place to Stay.',
-    subheading: "Comfortable Rooms & Family Stay in Kumta – Here's Our Story",
+    subheading: "Best Homestay in Kumta for Families – Here's Our Story",
     // Draft copy. Edit it so it is true to your own story.
     paragraphs: [
       'Every memorable journey deserves a comfortable and welcoming place to return to.',
-      'We started Skanda Homestay to create one of the best homestays in Kumta where travelers and families can relax, feel completely at home, and enjoy genuine coastal hospitality.',
-      'Whether you need affordable accommodation in Kumta for a vacation or a peaceful family stay in Kumta while visiting local temples and beaches, we take pride in maintaining clean and welcoming spaces.',
-      'Our goal is simple: to offer guests clean rooms in Kumta, comfortable amenities, and a warm personal touch that makes every visit special.',
-      'Conveniently located for travellers seeking a homestay near Gokarna or exploring the scenic beauty of coastal Karnataka, Skanda Homestay is your ideal choice for a serene stay in Uttara Kannada.',
+      'We started Skanda Homestay to create the best homestay in Kumta where travelers and families can relax, feel completely at home, and enjoy genuine coastal hospitality.',
+      'Whether you need affordable accommodation for a coastal holiday or a peaceful family homestay in Kumta while visiting local temples and beaches, we take pride in maintaining clean and welcoming spaces.',
+      'Our goal is simple: to offer guests clean rooms, comfortable amenities, and a warm personal touch that makes every homestay in Kumta visit special.',
+      'Conveniently located for travellers searching for a trustworthy homestay near me, a quiet homestay near Kumta beach, or a stay near Gokarna, Skanda Homestay is your ideal base in Uttara Kannada.',
       'We look forward to welcoming families and travellers and helping you create wonderful memories during your stay.',
     ],
     image: '/placeholders/story.svg',
@@ -158,15 +159,15 @@ export const defaultContent = {
   owner: {
     name: 'Samartha G. Naik', // the owner's full name
     photo: '/photos/owner.jpg', // the owner's own portrait (cropped 4:5)
-    intro: 'Host of Skanda Homestay – welcoming families and travellers for a peaceful stay in Kumta.',
+    intro: 'Host of Skanda Homestay – welcoming families and travellers to a peaceful family homestay in Kumta.',
     hometown: 'Hegde, Kumta (U.K)',
     languages: 'Kannada, English, Hindi',
-    philosophy: 'A good homestay in Kumta should offer more than just a room: comfort, peace of mind and a welcoming atmosphere.',
+    philosophy: 'A great homestay in Kumta should offer more than just a room: comfort, peace of mind and a welcoming atmosphere.',
     background:
-      'I believe a great stay is more than just a place to sleep—it’s about feeling at home, finding peace, and creating memories. At Skanda Homestay, I strive to offer warm hospitality, thoughtful comfort, and a welcoming family stay in Kumta where every guest feels special.',
+      'I believe a great stay is more than just a place to sleep—it’s about feeling at home, finding peace, and creating memories. At Skanda Homestay, I strive to offer warm hospitality, thoughtful comfort, and the best homestay in Kumta experience where every guest feels special.',
     // Sample text from your brief. Edit it so it sounds like you.
     welcome:
-      "Hello and welcome!\n\nI'm the host behind Skanda Homestay in Kumta. I believe a good place to stay should offer more than just a room — it should provide comfort, peace of mind, and a welcoming atmosphere for families and travellers.\n\nWhether you are looking for clean rooms in Kumta, affordable accommodation, or a peaceful homestay near Gokarna, I'm here to ensure your family stay in Kumta is pleasant and memorable.\n\nI look forward to welcoming you to Uttara Kannada!",
+      "Hello and welcome!\n\nI'm the host behind Skanda Homestay, a peaceful family homestay in Kumta. I believe a good place to stay should offer more than just a room — it should provide comfort, peace of mind, and a welcoming atmosphere for families and travellers.\n\nWhether you searched for a clean homestay near me, a relaxing homestay near Kumta beach, or an affordable stay near Gokarna, I'm here to ensure your time at our homestay in Kumta is pleasant and memorable.\n\nI look forward to welcoming you to Uttara Kannada!",
   },
 
   location: {

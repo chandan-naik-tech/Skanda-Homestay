@@ -20,7 +20,7 @@ import { NotFound, Privacy, Terms } from './components/Legal.jsx';
 function Home() {
   const { content } = useSite();
   const { brand } = content;
-  useMeta(`${brand.name} | ${brand.tagline}`, brand.description);
+  useMeta(`Homestay in Kumta | ${brand.name} – Best Family Homestay Near Kumta Beach`, brand.description);
   return (
     <main id="main" tabIndex={-1}>
       <Hero />
