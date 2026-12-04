@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { LuMessageCircle, LuPhone, LuUser, LuX } from 'react-icons/lu';
+import { LuLock, LuMessageCircle, LuPhone, LuUser, LuX } from 'react-icons/lu';
+import { Link } from '../lib/router.jsx';
 import { useSite } from '../content/SiteContext.jsx';
 import { useLockBodyScroll } from '../hooks.js';
 import { filled, isSampleImage } from '../lib/merge.js';
@@ -114,6 +115,7 @@ function OwnerPopup({ p, onClose }) {
         {p.waUrl ? (
           <a className="btn btn--primary owner-pop__wa" href={p.waUrl} target="_blank" rel="noopener noreferrer"><LuMessageCircle aria-hidden="true" />Chat on WhatsApp</a>
         ) : null}
+        <Link className="btn btn--secondary owner-pop__wa" to="/admin" onClick={onClose}><LuLock aria-hidden="true" />Admin Login</Link>
       </div>
     </div>
   );

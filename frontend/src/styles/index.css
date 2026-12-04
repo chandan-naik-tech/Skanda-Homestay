@@ -204,6 +204,7 @@ section[id] { scroll-margin-top: calc(var(--nav-h) - 8px); }
 a.owner-pop__phone:hover { background: var(--blue); color: #fff; }
 .owner-pop__phone--empty { background: transparent; padding: 0; }
 .owner-pop__wa { margin-top: 16px; width: 100%; }
+.owner-pop__wa + .owner-pop__wa { margin-top: 10px; }
 .owner-pop__hint { margin: 10px 0 0; font-size: 0.8rem; }
 
 /* ---------- Hero ---------- */
@@ -556,8 +557,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 /* menu bar glides in when the page appears */
 .nav__brand, .nav__links .nav__link, .nav__cta, .owner-chip { animation: nav-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--n, 0) * 70ms + 60ms); }
 .nav__links .nav__link:nth-child(1) { --n: 1; } .nav__links .nav__link:nth-child(2) { --n: 2; } .nav__links .nav__link:nth-child(3) { --n: 3; }
-.nav__links .nav__link:nth-child(4) { --n: 4; } .nav__links .nav__link:nth-child(5) { --n: 5; }
-.nav__cta { --n: 6; } .owner-chip { --n: 7; }
+.nav__links .nav__link:nth-child(4) { --n: 4; } .nav__links .nav__link:nth-child(5) { --n: 5; } .nav__links .nav__link:nth-child(6) { --n: 6; }
+.nav__cta { --n: 7; } .owner-chip { --n: 8; }
 @keyframes nav-in { from { opacity: 0; transform: translateY(-14px); } }
 /* while the launch screen is on, entrance animations wait; they start together when it leaves */
 .splash-on { overflow: hidden; }

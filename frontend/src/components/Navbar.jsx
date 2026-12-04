@@ -54,6 +54,9 @@ export default function Navbar() {
               {item.label}
             </Link>
           ))}
+          <Link to="/admin" className={`nav__link ${path === '/admin' ? 'is-active' : ''}`} aria-current={path === '/admin' ? 'page' : undefined}>
+            Admin
+          </Link>
         </nav>
 
         <Link to="/#book" className="btn btn--primary btn--sm nav__cta" onClick={close}>{content.booking?.cta || 'Contact for Reservations'}</Link>
@@ -77,6 +80,7 @@ export default function Navbar() {
           {NAV_ITEMS.map((item) => (
             <Link key={item.id} to={`/#${item.id}`} className="nav__mlink" tabIndex={open ? 0 : -1} onClick={close}>{item.label}</Link>
           ))}
+          <Link to="/admin" className="nav__mlink" tabIndex={open ? 0 : -1} onClick={close}>Admin Login</Link>
           <Link to="/#book" className="btn btn--primary" tabIndex={open ? 0 : -1} onClick={close}>{content.booking?.cta || 'Contact for Reservations'}</Link>
         </nav>
       </div>
