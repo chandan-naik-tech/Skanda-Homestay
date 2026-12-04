@@ -581,7 +581,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 .section-head h2[data-anim][data-in]::after { transform: scaleX(1); }
 
 /* ---------- Admin Portal ---------- */
-.admin { padding-top: 36px; min-height: 75vh; }
+.admin { padding-top: calc(var(--nav-h) + 32px); padding-bottom: 64px; min-height: 75vh; }
 .admin--login { display: grid; place-items: center; }
 .admin-login { max-width: 460px; width: 100%; text-align: left; }
 .admin-login__icon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--sky); color: var(--blue); font-size: 1.4rem; margin-bottom: 14px; }
