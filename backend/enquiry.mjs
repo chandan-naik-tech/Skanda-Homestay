@@ -1,6 +1,7 @@
 // The enquiry endpoint logic, shared by the local server (backend/server.mjs) and the Vercel function (api/enquiry.js).
-// Checks the enquiry, then emails it to the host. Nothing is stored.
+// Checks the enquiry, emails it to the host, and stores it in Neon PostgreSQL when configured.
 import { sendMail } from './smtp.mjs';
+import { dbSettings, saveEnquiry } from './db.mjs';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -89,21 +90,49 @@ export function tooMany(ip, { limit = 5, windowMs = 10 * 60 * 1000, now = Date.n
 
 /**
  * The whole endpoint: body in, { status, json } out. Never throws.
- * status 200 sent | 400 something to fix | 429 too many | 503 backend has no mail settings yet | 502 mail server refused
+ * status 200 sent/saved | 400 something to fix | 429 too many | 503 neither email nor db configured | 502 delivery/save failed
  */
-export async function handleEnquiry(body, { env = process.env, ip = 'unknown', send = sendMail, today, log = console.error } = {}) {
+export async function handleEnquiry(body, { env = process.env, ip = 'unknown', send = sendMail, save = saveEnquiry, today, log = console.error } = {}) {
   if (body && typeof body === 'object' && body.website) return { status: 200, json: { ok: true } }; // spam trap filled: pretend it worked, send nothing
   const settings = mailSettings(env);
-  if (!settings.configured) return { status: 503, json: { ok: false, error: 'not-configured', message: 'The host has not connected the email yet.' } };
+  const db = dbSettings(env);
+  if (!settings.configured && !db.configured) return { status: 503, json: { ok: false, error: 'not-configured', message: 'The host has not connected the email or database yet.' } };
   const checked = checkEnquiry(body, today);
   if (!checked.ok) return { status: 400, json: { ok: false, error: 'invalid', errors: checked.errors } };
   if (tooMany(ip)) return { status: 429, json: { ok: false, error: 'rate-limited', message: 'Too many enquiries from this connection. Please try again later or call the host.' } };
-  const { subject, text } = emailContent(checked.enquiry, settings.brand);
-  try {
-    await send({ host: settings.host, port: settings.port, secure: settings.secure, rejectUnauthorized: settings.rejectUnauthorized, user: settings.user, pass: settings.pass, from: settings.from, fromName: settings.brand, to: settings.to, replyTo: checked.enquiry.email, subject, text });
-    return { status: 200, json: { ok: true } };
-  } catch (err) {
-    log('[enquiry] email failed:', err.message);
-    return { status: 502, json: { ok: false, error: 'mail-failed', message: 'The email could not be sent.' } };
+
+  let emailSent = false;
+  let mailFailed = false;
+  if (settings.configured) {
+    const { subject, text } = emailContent(checked.enquiry, settings.brand);
+    try {
+      await send({ host: settings.host, port: settings.port, secure: settings.secure, rejectUnauthorized: settings.rejectUnauthorized, user: settings.user, pass: settings.pass, from: settings.from, fromName: settings.brand, to: settings.to, replyTo: checked.enquiry.email, subject, text });
+      emailSent = true;
+    } catch (err) {
+      mailFailed = true;
+      log('[enquiry] email failed:', err.message);
+    }
   }
+
+  let savedRow = null;
+  let dbFailed = false;
+  if (db.configured) {
+    try {
+      savedRow = await save(checked.enquiry, { env, ip, emailSent });
+    } catch (err) {
+      dbFailed = true;
+      log('[enquiry] db failed:', err.message);
+    }
+  }
+
+  if (mailFailed) {
+    return {
+      status: 502,
+      json: { ok: false, error: 'mail-failed', message: 'The email could not be sent.', ...(savedRow ? { saved: true } : {}) },
+    };
+  }
+  if (!settings.configured && dbFailed) {
+    return { status: 502, json: { ok: false, error: 'db-failed', message: 'The enquiry could not be saved.' } };
+  }
+  return { status: 200, json: { ok: true } };
 }

@@ -1,15 +1,23 @@
-# Backend (enquiry emails)
+# Backend (enquiry emails & Neon PostgreSQL)
 
-This small backend receives the **Check availability** enquiry and emails it to the host. There is **no admin page, no login and no database**:
-nothing about visitors is stored, the enquiry is only emailed.
+This small backend receives the **Check availability** enquiry, emails it to the host, and stores it in **Neon PostgreSQL** when `DATABASE_URL` is configured. There is **no admin page and no login**.
 
 | File | What it does |
 |---|---|
 | `server.mjs` | Serves the website and answers `POST /api/enquiry` when you run `start.bat` / `./start.sh` |
-| `enquiry.mjs` | Checks the enquiry (dates, phone, email, spam trap, 5 per 10 minutes per visitor) and writes the email |
+| `enquiry.mjs` | Checks the enquiry (dates, phone, email, spam trap, 5 per 10 minutes per visitor), emails the host, and saves to Neon PostgreSQL |
+| `db.mjs` | Connects to Neon PostgreSQL via `@neondatabase/serverless`, creates the `enquiries` table automatically, and inserts enquiries |
+| `schema.sql` | SQL definition of the `enquiries` table (for reference or manual setup in Neon SQL Editor) |
 | `smtp.mjs` | Sends the email over SMTP (Gmail by default); needs no extra packages |
 | `email-settings.example.txt` | The template. `setup-email.bat` makes your private `email-settings.txt` from it (never uploaded to GitHub or Vercel) |
 | `../api/enquiry.js` | The same backend as a Vercel function, so it also works on Vercel |
+
+## Connect Neon PostgreSQL
+
+1. Create a database in [Neon](https://neon.tech) and copy your pooled or direct PostgreSQL connection string (`postgresql://...?sslmode=require`).
+2. **On your computer:** add `DATABASE_URL=...` to a `.env` file in the project root (see `.env.example`) or inside `backend/email-settings.txt`.
+3. **On Vercel:** Project > Settings > Environment Variables, add `DATABASE_URL` (or connect the official Neon Vercel integration, which sets `DATABASE_URL` / `POSTGRES_URL` automatically), then Redeploy.
+4. The `enquiries` table is created automatically on the first enquiry (or you can run `backend/schema.sql` in the Neon SQL Editor).
 
 ## Connect your email (2 minutes, once)
 
@@ -30,4 +38,4 @@ The manual way:
 2. If the backend is not reachable or its email is not connected yet, the page uses the free FormSubmit service instead (needs a one-time activation, see the main README).
 3. If that also fails, the guest gets a ready-filled email and WhatsApp message to send in one tap. Nothing is lost.
 
-Check that it works: open http://127.0.0.1:8000/api/health. It shows `"emailConfigured": true` once the app password is set.
+Check that it works: open http://127.0.0.1:8000/api/health. It shows `"emailConfigured": true` and `"dbConfigured": true` once both are set.

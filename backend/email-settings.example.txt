@@ -11,3 +11,6 @@ SMTP_PASS= Samartha@123
 # Where enquiries are delivered (leave out to use SMTP_USER)
 MAIL_TO=Samarthanaik55@gmail.com
 SITE_NAME=Skanda Homestay
+
+# Optional: Neon PostgreSQL connection string for storing enquiries
+# DATABASE_URL=postgresql://USER:PASSWORD@HOST/neondb?sslmode=require

@@ -15,6 +15,7 @@ const TODAY = '2026-10-30';
 function mockSmtp(mode = 'ok') {
   const got = { auth: null, from: null, rcpt: null, data: '' };
   const server = net.createServer((sock) => {
+    sock.on('error', () => {});
     let inData = false; let buf = '';
     sock.write('220 mock ESMTP\r\n');
     sock.on('data', (chunk) => {
@@ -140,7 +141,7 @@ test('http server: API routes, static files, SPA fallback, bad input', async () 
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (body, raw) => fetch(`${base}/api/enquiry`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: raw ?? JSON.stringify(body) });
   try {
-    assert.deepEqual(await (await fetch(`${base}/api/health`)).json(), { ok: true, emailConfigured: true });
+    assert.deepEqual(await (await fetch(`${base}/api/health`)).json(), { ok: true, emailConfigured: true, dbConfigured: false });
     assert.equal((await fetch(`${base}/api/enquiry`)).status, 405);
     assert.equal((await fetch(`${base}/api/nothing`)).status, 404);
     assert.equal((await post(null, '{bad json')).status, 400);
@@ -212,4 +213,61 @@ test('setup-email: first run creates the private settings file from the example,
   saveSettings(file, { SMTP_USER: 'a@b.co', SMTP_PASS: 'secret' });
   assert.match(readFile(file), /# explanation/); assert.match(readFile(file), /SMTP_PASS=secret/);
   assert.match(readFile(join(dir, 'email-settings.example.txt')), /SMTP_PASS=\n/); // the example is never modified
+});
+
+test('neon db: settings detection, schema creation, and enquiry persistence', async () => {
+  const { dbSettings, saveEnquiry } = await import('../db.mjs');
+  assert.deepEqual(dbSettings({}), { configured: false, url: '' });
+  assert.deepEqual(dbSettings({ DATABASE_URL: ' postgres://u:p@h/db ' }), { configured: true, url: 'postgres://u:p@h/db' });
+  assert.deepEqual(dbSettings({ POSTGRES_URL: 'postgres://vercel/db' }), { configured: true, url: 'postgres://vercel/db' });
+
+  const queries = [];
+  const mockSql = async (strings, ...values) => {
+    queries.push({ sql: strings.join('?').replace(/\s+/g, ' ').trim(), values });
+    if (strings[0].includes('INSERT INTO enquiries')) return [{ id: 42, created_at: '2026-12-04T00:00:00Z' }];
+    return [];
+  };
+  const enquiry = checkEnquiry(good, TODAY).enquiry;
+  const row = await saveEnquiry(enquiry, { env: { DATABASE_URL: 'postgres://u:p@h/db' }, ip: '1.2.3.4', emailSent: true, sqlClient: mockSql });
+  assert.deepEqual(row, { id: 42, created_at: '2026-12-04T00:00:00Z' });
+  assert.equal(queries.length, 3); // CREATE TABLE, CREATE INDEX, INSERT
+  assert.match(queries[0].sql, /^CREATE TABLE IF NOT EXISTS enquiries/);
+  assert.match(queries[1].sql, /^CREATE INDEX IF NOT EXISTS idx_enquiries_created_at/);
+  assert.match(queries[2].sql, /^INSERT INTO enquiries/);
+  assert.deepEqual(queries[2].values, ['Asha Rao', '+91 98765 43210', 'asha@example.com', '2027-01-10', '2027-01-13', 2, 1, 'Late arrival\nBaby cot', true, '1.2.3.4', true]);
+});
+
+test('handleEnquiry with Neon PostgreSQL: stores alongside email, survives db failure when emailed, and supports db-only mode', async () => {
+  const saved = [];
+  const sent = [];
+  const save = async (enq, meta) => { saved.push({ enq, meta }); return { id: 1 }; };
+  const send = async (mail) => { sent.push(mail); };
+
+  // Both email and Neon DB configured
+  const bothEnv = { ...mailEnv(1), DATABASE_URL: 'postgres://u:p@h/db' };
+  const r1 = await handleEnquiry(good, { env: bothEnv, ip: 'db-both', send, save, today: TODAY });
+  assert.deepEqual(r1, { status: 200, json: { ok: true } });
+  assert.equal(sent.length, 1);
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].meta.emailSent, true);
+
+  // Email fails, DB still captures the enquiry with emailSent: false
+  const r2 = await handleEnquiry(good, { env: bothEnv, ip: 'db-mailfail', send: async () => { throw new Error('smtp down'); }, save, today: TODAY, log: () => {} });
+  assert.equal(r2.status, 502);
+  assert.equal(r2.json.error, 'mail-failed');
+  assert.equal(r2.json.saved, true);
+  assert.equal(saved.length, 2);
+  assert.equal(saved[1].meta.emailSent, false);
+
+  // Email succeeds, DB fails -> still returns 200 because host received the email
+  const r3 = await handleEnquiry(good, { env: bothEnv, ip: 'db-dbfail', send, save: async () => { throw new Error('db down'); }, today: TODAY, log: () => {} });
+  assert.deepEqual(r3, { status: 200, json: { ok: true } });
+
+  // DB-only configured (no SMTP)
+  const dbOnlyEnv = { DATABASE_URL: 'postgres://u:p@h/db' };
+  const r4 = await handleEnquiry(good, { env: dbOnlyEnv, ip: 'db-only-ok', save, today: TODAY });
+  assert.deepEqual(r4, { status: 200, json: { ok: true } });
+  const r5 = await handleEnquiry(good, { env: dbOnlyEnv, ip: 'db-only-fail', save: async () => { throw new Error('db down'); }, today: TODAY, log: () => {} });
+  assert.equal(r5.status, 502);
+  assert.equal(r5.json.error, 'db-failed');
 });

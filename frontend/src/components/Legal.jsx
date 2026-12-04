@@ -31,7 +31,7 @@ export function Privacy() {
       <p>This page explains what happens to the details you give us on this website. We keep it short and simple.</p>
 
       <h2>What we collect</h2>
-      <p>This website has no accounts and keeps no database of visitors. If you use the <strong>Check availability</strong> form, the details you type (your name, phone number, email address, dates, number of guests and any message) are sent by email to the host through this website&apos;s own email system (or, as a backup, the form-to-email service FormSubmit). You can also simply call, WhatsApp or email the host yourself.</p>
+      <p>This website has no user accounts. If you use the <strong>Check availability</strong> form, the details you type (your name, phone number, email address, dates, number of guests and any message) are stored securely in our enquiry database and sent by email to the host through this website&apos;s own email system (or, as a backup, the form-to-email service FormSubmit). You can also simply call, WhatsApp or email the host yourself.</p>
 
       <h2>Why we collect it</h2>
       <p>When you contact the host, your details are used only to reply to you, to check availability, and to look after your stay if the host confirms it. They are not used for advertising and are not sold or shared.</p>
