@@ -3,7 +3,7 @@ import { LuCheck, LuQuote, LuSend, LuStar } from 'react-icons/lu';
 import { useSite } from '../content/SiteContext.jsx';
 import { filled } from '../lib/merge.js';
 import { initials } from '../lib/format.js';
-import { Reveal, SectionHead, Spinner } from './ui.jsx';
+import { SectionHead, Spinner } from './ui.jsx';
 import { ReviewQrBox } from './ReviewQr.jsx';
 
 const STAR_LABELS = { 1: 'Poor', 2: 'Fair', 3: 'Good', 4: 'Very good', 5: 'Excellent' };
@@ -148,17 +148,17 @@ export default function Reviews() {
         />
 
         {reviews.length ? (
-          <Reveal as="ul" className="reviews">
+          <ul className="reviews" data-no-anim>
             {reviews.map((r, i) => <ReviewCard key={r.id || `${r.name}-${i}`} {...r} />)}
-          </Reveal>
+          </ul>
         ) : (
-          <Reveal className="reviews-empty">
+          <div className="reviews-empty" data-no-anim>
             <LuQuote aria-hidden="true" />
             <p>No guest reviews yet. Stayed with us? Be the first guest to rate and share your feedback below.</p>
-          </Reveal>
+          </div>
         )}
 
-        <Reveal className="review-form-wrap" delay={80}>
+        <div className="review-form-wrap" data-no-anim>
           <div className="card review-form-card">
             <div className="review-form-card__head">
               <div>
@@ -254,7 +254,7 @@ export default function Reviews() {
               </form>
             )}
           </div>
-        </Reveal>
+        </div>
       </div>
     </section>
   );
