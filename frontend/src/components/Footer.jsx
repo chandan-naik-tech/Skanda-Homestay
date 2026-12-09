@@ -6,6 +6,7 @@ import { httpsUrl } from '../lib/url.js';
 import { Logo } from './ui.jsx';
 import { NAV_ITEMS } from './Navbar.jsx';
 import { useContactLinks } from './Host.jsx';
+import { ReviewQrBox } from './ReviewQr.jsx';
 
 export default function Footer() {
   const { content } = useSite();
@@ -49,6 +50,7 @@ export default function Footer() {
             {filled(location.general) ? <li><LuMapPin aria-hidden="true" /><span>{location.general}</span></li> : null}
             {!links.tel && !links.wa && !links.mail && !filled(location.general) ? <li><span>Details coming soon.</span></li> : null}
           </ul>
+          <ReviewQrBox compact size={60} title="Scan to review" />
         </div>
       </div>
 

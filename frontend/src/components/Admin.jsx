@@ -23,7 +23,8 @@ const TABS = [
   ['hero', 'Brand & Hero'],
   ['about', 'About & Property'],
   ['host', 'Host & Contact'],
-  ['location', 'Location, Story & Reviews'],
+  ['location', 'Location & Story'],
+  ['reviews', 'Customer Reviews'],
   ['enquiries', 'Enquiries'],
   ['backup', 'Backup & Reset'],
 ];
@@ -128,7 +129,7 @@ function ImageField({ label, value, onChange, category = 'Exterior', alt = '', o
 }
 
 export default function Admin() {
-  const { content, setOverrides } = useSite();
+  const { content, setOverrides, reloadReviews } = useSite();
   useMeta(`Admin Portal | ${content.brand.name}`, 'Manage photos, text, property details, and enquiries.');
 
   const [session, setSession] = useState({ loading: true, configured: true, authenticated: false });
@@ -151,6 +152,10 @@ export default function Admin() {
   const [enquiries, setEnquiries] = useState([]);
   const [enqSource, setEnqSource] = useState('none');
   const [enqLoading, setEnqLoading] = useState(false);
+
+  // Customer reviews state
+  const [custReviews, setCustReviews] = useState([]);
+  const [revLoading, setRevLoading] = useState(false);
 
   // Backup import state
   const [importText, setImportText] = useState('');
@@ -185,9 +190,22 @@ export default function Admin() {
     }
   }, [notify]);
 
+  const loadCustReviews = useCallback(async () => {
+    setRevLoading(true);
+    try {
+      const res = await apiJson('/api/admin/reviews');
+      setCustReviews(res.reviews || []);
+    } catch (err) {
+      notify(err.message, 'err');
+    } finally {
+      setRevLoading(false);
+    }
+  }, [notify]);
+
   useEffect(() => {
     if (session.authenticated && tab === 'enquiries') loadEnquiries();
-  }, [session.authenticated, tab, loadEnquiries]);
+    if (session.authenticated && tab === 'reviews') loadCustReviews();
+  }, [session.authenticated, tab, loadEnquiries, loadCustReviews]);
 
   function update(mutator) {
     setDraft((prev) => {
@@ -300,6 +318,18 @@ export default function Admin() {
       await apiJson(`/api/admin/enquiries?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       setEnquiries((list) => list.filter((x) => x.id !== id));
       notify('Enquiry deleted.', 'ok');
+    } catch (err) {
+      notify(err.message, 'err');
+    }
+  }
+
+  async function deleteCustReview(id) {
+    if (!window.confirm('Delete this customer review permanently?')) return;
+    try {
+      await apiJson(`/api/admin/reviews?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      setCustReviews((list) => list.filter((x) => String(x.id) !== String(id)));
+      reloadReviews();
+      notify('Customer review deleted.', 'ok');
     } catch (err) {
       notify(err.message, 'err');
     }
@@ -705,6 +735,38 @@ export default function Admin() {
               <TextField label="Review Text" multiline rows={2} value={r.text} onChange={(v) => update((d) => { d.reviews[i].text = v; })} />
             </div>
           ))}
+        </section>
+      ) : null}
+
+      {tab === 'reviews' ? (
+        <section className="admin-panel card">
+          <div className="admin-rowhead">
+            <h2>Customer Reviews ({custReviews.length})</h2>
+            <button type="button" className="btn btn--secondary btn--sm" disabled={revLoading} onClick={loadCustReviews}>
+              <LuRefreshCw aria-hidden="true" />{revLoading ? 'Refreshing...' : 'Refresh'}
+            </button>
+          </div>
+          {custReviews.length === 0 ? (
+            <p>No customer reviews submitted yet.</p>
+          ) : (
+            <div className="admin-enquiries">
+              {custReviews.map((r) => (
+                <article key={r.id} className="card admin-enq">
+                  <div className="admin-rowhead">
+                    <strong>{r.name}{r.stay ? ` (${r.stay})` : ''}</strong>
+                    <span className="admin-badge admin-badge--ok">{r.rating} / 5 ★</span>
+                  </div>
+                  <p>{r.text}</p>
+                  <div className="admin-rowhead">
+                    <small>{r.created_at ? `Submitted: ${new Date(r.created_at).toLocaleString()}` : ''}</small>
+                    <button type="button" className="btn btn--ghost btn--sm admin-danger" onClick={() => deleteCustReview(r.id)}>
+                      <LuTrash2 aria-hidden="true" />Delete Review
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       ) : null}
 

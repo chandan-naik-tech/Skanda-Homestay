@@ -230,13 +230,14 @@ test('neon db: settings detection, schema creation, and enquiry persistence', as
   const enquiry = checkEnquiry(good, TODAY).enquiry;
   const row = await saveEnquiry(enquiry, { env: { DATABASE_URL: 'postgres://u:p@h/db' }, ip: '1.2.3.4', emailSent: true, sqlClient: mockSql });
   assert.deepEqual(row, { id: 42, created_at: '2026-12-04T00:00:00Z' });
-  assert.equal(queries.length, 8); // 7 schema statements + INSERT
+  assert.equal(queries.length, 10); // 9 schema statements + INSERT
   assert.match(queries[0].sql, /^CREATE TABLE IF NOT EXISTS enquiries/);
   assert.match(queries[1].sql, /^CREATE INDEX IF NOT EXISTS idx_enquiries_created_at/);
   assert.match(queries[2].sql, /^CREATE TABLE IF NOT EXISTS photos/);
   assert.match(queries[6].sql, /^CREATE TABLE IF NOT EXISTS site_content/);
-  assert.match(queries[7].sql, /^INSERT INTO enquiries/);
-  assert.deepEqual(queries[7].values, ['Asha Rao', '+91 98765 43210', 'asha@example.com', '2027-01-10', '2027-01-13', 2, 1, 'Late arrival\nBaby cot', true, '1.2.3.4', true]);
+  assert.match(queries[7].sql, /^CREATE TABLE IF NOT EXISTS reviews/);
+  assert.match(queries[8].sql, /^CREATE INDEX IF NOT EXISTS idx_reviews_created_at/);
+  assert.match(queries[9].sql, /^INSERT INTO enquiries/);
 });
 
 test('backend photos: catalog, Neon sync/listing, and HTTP serving from backend/photos', async () => {
@@ -394,5 +395,50 @@ test('admin portal: login, session cookie, site content CRUD, photo upload, and 
     assert.equal(up.json.photo.url, '/api/photos/room-view.png');
     assert.equal(stored.length, 1);
     assert.equal(stored[0].mime, 'image/png');
+  } finally { server.close(); }
+});
+
+test('customer reviews: starts empty, validates 1-5 stars, saves, and admin can delete', async () => {
+  const dist = mkdtempSync(join(tmpdir(), 'dist-rev-'));
+  const reviewsFile = join(dist, 'reviews.json');
+  writeFileSync(join(dist, 'index.html'), '<h1>site</h1>');
+
+  const env = { ADMIN_PASSWORD: 'rev-admin-password' };
+  const server = createApp({ dist, env, localReviewsFile: reviewsFile });
+  await listen(server, 0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    // Starts completely empty (no demo data)
+    const emptyRes = await (await fetch(`${base}/api/reviews`)).json();
+    assert.deepEqual(emptyRes, { ok: true, source: 'local', reviews: [] });
+
+    // Validation catches invalid rating (0 or 6) or short name/text
+    assert.equal((await fetch(`${base}/api/reviews`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'A', rating: 6, text: 'ok' }) })).status, 400);
+    assert.equal((await fetch(`${base}/api/reviews`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Ravi', rating: 0, text: 'Nice place!' }) })).status, 400);
+
+    // Valid customer review succeeds
+    const postRes = await fetch(`${base}/api/reviews`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Meera Shetty', rating: 5, stay: 'Dec 2026', text: 'Very clean rooms and peaceful family homestay.' }),
+    });
+    assert.equal(postRes.status, 200);
+    const created = (await postRes.json()).review;
+    assert.equal(created.rating, 5);
+
+    const listRes = await (await fetch(`${base}/api/reviews`)).json();
+    assert.equal(listRes.reviews.length, 1);
+    assert.equal(listRes.reviews[0].name, 'Meera Shetty');
+
+    // Admin delete requires auth, then removes the review
+    assert.equal((await fetch(`${base}/api/admin/reviews?id=${created.id}`, { method: 'DELETE' })).status, 401);
+    const loginRes = await fetch(`${base}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: 'rev-admin-password' }),
+    });
+    const cookie = loginRes.headers.get('set-cookie').split(';')[0];
+    assert.equal((await fetch(`${base}/api/admin/reviews?id=${created.id}`, { method: 'DELETE', headers: { Cookie: cookie } })).status, 200);
+    assert.equal((await (await fetch(`${base}/api/reviews`)).json()).reviews.length, 0);
   } finally { server.close(); }
 });

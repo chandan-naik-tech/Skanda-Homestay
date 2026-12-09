@@ -5,6 +5,7 @@ import {
   handleAdminLogin,
   handleAdminLogout,
   handleAdminPhotos,
+  handleAdminReviews,
   handleAdminSession,
 } from '../../backend/admin.mjs';
 
@@ -36,6 +37,8 @@ export default async function handler(req, res) {
     out = await handleAdminPhotos(req.method, body, req.query || {}, { headers: req.headers });
   } else if (action === 'enquiries') {
     out = await handleAdminEnquiries(req.method, req.query || {}, { headers: req.headers });
+  } else if (action === 'reviews') {
+    out = await handleAdminReviews(req.method, req.query || {}, body, { headers: req.headers, localFile: null });
   } else {
     out = { status: 404, json: { ok: false, error: 'not-found' } };
   }

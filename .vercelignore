@@ -1,4 +1,5 @@
 backend/email-settings.txt
 backend/site-content.local.json
+backend/reviews.local.json
 .env
 **/node_modules

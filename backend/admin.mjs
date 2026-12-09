@@ -1,6 +1,6 @@
 // Admin portal authentication (signed HttpOnly cookie) and full CRUD handlers for site content, photos, and enquiries.
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { deleteEnquiry, getSiteContent, listEnquiries, resetSiteContent, saveSiteContent } from './db.mjs';
+import { deleteEnquiry, deleteReview, getSiteContent, listEnquiries, listReviews, resetSiteContent, saveSiteContent } from './db.mjs';
 import { deletePhotoById, listPhotos, saveUploadedPhoto, updatePhotoMeta } from './photos.mjs';
 
 const COOKIE_NAME = 'skanda_admin';
@@ -180,6 +180,27 @@ export async function handleAdminEnquiries(method, query = {}, { headers = {}, e
       const id = query.id;
       if (!id) return { status: 400, json: { ok: false, error: 'missing-id', message: 'Missing enquiry id.' } };
       await deleteEnquiry(id, { env, sqlClient });
+      return { status: 200, json: { ok: true } };
+    }
+    return { status: 405, json: { ok: false, error: 'method' } };
+  } catch (err) {
+    return { status: 500, json: { ok: false, error: 'db-failed', message: err.message } };
+  }
+}
+
+export async function handleAdminReviews(method, query = {}, body = {}, { headers = {}, env = process.env, sqlClient, localFile } = {}) {
+  const auth = requireAdmin(headers, env);
+  if (!auth.ok) return { status: auth.status, json: { ok: false, error: auth.error, message: auth.message } };
+
+  try {
+    if (method === 'GET') {
+      const data = await listReviews({ env, sqlClient, localFile });
+      return { status: 200, json: { ok: true, ...data } };
+    }
+    if (method === 'DELETE') {
+      const id = query.id || (body && body.id);
+      if (!id) return { status: 400, json: { ok: false, error: 'missing-id', message: 'Missing review id.' } };
+      await deleteReview(id, { env, sqlClient, localFile });
       return { status: 200, json: { ok: true } };
     }
     return { status: 405, json: { ok: false, error: 'method' } };

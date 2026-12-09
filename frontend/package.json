@@ -12,6 +12,7 @@
     "placeholders": "node scripts/make-placeholders.mjs"
   },
   "dependencies": {
+    "qrcode-generator": "^2.0.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-icons": "^5.5.0"

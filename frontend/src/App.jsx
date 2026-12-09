@@ -16,6 +16,7 @@ import Booking from './components/Booking.jsx';
 import Contact from './components/Contact.jsx';
 import Footer from './components/Footer.jsx';
 import Admin from './components/Admin.jsx';
+import { ReviewQrCorner } from './components/ReviewQr.jsx';
 import { NotFound, Privacy, Terms } from './components/Legal.jsx';
 
 function Home() {
@@ -68,6 +69,7 @@ export default function App() {
       <Navbar />
       {page}
       <Footer />
+      <ReviewQrCorner />
       {introGone ? null : <Splash onLeave={onLeave} onDone={onDone} />}
       <SectionFlash />
     </>

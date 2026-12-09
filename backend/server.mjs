@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { handleEnquiry, mailSettings } from './enquiry.mjs';
 import { dbSettings } from './db.mjs';
 import { listPhotos, resolvePhoto } from './photos.mjs';
+import { handleGetReviews, handlePostReview } from './reviews.mjs';
 import {
   adminSettings,
   handleAdminContent,
@@ -14,6 +15,7 @@ import {
   handleAdminLogin,
   handleAdminLogout,
   handleAdminPhotos,
+  handleAdminReviews,
   handleAdminSession,
   handlePublicContent,
 } from './admin.mjs';
@@ -57,7 +59,7 @@ async function parseJson(req, limit = 20000) {
 }
 
 /** Creates the HTTP server. `dist` is the built website folder. `env`, `send`, `save`, and `photos` can be replaced in tests. */
-export function createApp({ dist, env = process.env, send, save, photos, localContentFile } = {}) {
+export function createApp({ dist, env = process.env, send, save, photos, localContentFile, localReviewsFile } = {}) {
   return createServer(async (req, res) => {
     try {
       const parsed = new URL(req.url || '/', 'http://localhost');
@@ -77,6 +79,22 @@ export function createApp({ dist, env = process.env, send, save, photos, localCo
         if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return json(res, 405, { ok: false, error: 'method' }); }
         const out = await handlePublicContent({ env, localFile: localContentFile });
         return json(res, out.status, out.json);
+      }
+
+      if (urlPath === '/api/reviews') {
+        if (req.method === 'GET') {
+          const out = await handleGetReviews({ env, localFile: localReviewsFile });
+          return json(res, out.status, out.json);
+        }
+        if (req.method === 'POST') {
+          let body;
+          try { body = await parseJson(req); } catch (e) { return json(res, e.tooLarge ? 413 : 400, { ok: false, error: 'invalid', errors: {} }); }
+          const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+          const out = await handlePostReview(body, { env, ip, localFile: localReviewsFile });
+          return json(res, out.status, out.json);
+        }
+        res.setHeader('Allow', 'GET, POST');
+        return json(res, 405, { ok: false, error: 'method' });
       }
 
       if (urlPath === '/api/photos') {
@@ -136,6 +154,14 @@ export function createApp({ dist, env = process.env, send, save, photos, localCo
       }
       if (urlPath === '/api/admin/enquiries') {
         const out = await handleAdminEnquiries(req.method, query, { headers: req.headers, env });
+        return json(res, out.status, out.json);
+      }
+      if (urlPath === '/api/admin/reviews') {
+        let body = {};
+        if (req.method === 'DELETE') {
+          try { body = await parseJson(req); } catch { body = {}; }
+        }
+        const out = await handleAdminReviews(req.method, query, body, { headers: req.headers, env, localFile: localReviewsFile });
         return json(res, out.status, out.json);
       }
 

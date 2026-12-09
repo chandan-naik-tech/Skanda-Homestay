@@ -629,8 +629,40 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 .admin-danger { color: var(--bad); }
 .admin-danger:hover { background: var(--bad-bg); color: var(--bad); }
 
+/* ---------- Customer Review Form & QR Codes ---------- */
+.review-form-wrap { margin-top: 32px; }
+.review-form-card { max-width: 780px; margin: 0 auto; }
+.review-form-card__head { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.review-form-card__head h3 { margin-bottom: 4px; }
+.review-form-card__head p { margin: 0; font-size: 0.94rem; }
+.star-picker { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.star-btn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; border: 1.5px solid var(--line-strong); background: #fff; color: var(--line-strong); cursor: pointer; font-size: 1.25rem; transition: transform 0.15s, border-color 0.15s, color 0.15s; }
+.star-btn:hover { transform: translateY(-1px); border-color: var(--accent); }
+.star-btn.is-on { color: var(--accent); border-color: var(--accent); background: var(--sky); }
+.star-btn.is-on svg { fill: currentColor; }
+.star-picker__label { margin-left: 8px; font-weight: 700; font-size: 0.92rem; color: var(--navy); }
+.review-sent { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; padding: 16px 20px; border-radius: var(--radius-sm); background: var(--ok-bg); color: var(--ok); }
+.review-sent > svg { font-size: 1.5rem; flex: none; }
+.review-sent strong { display: block; color: var(--navy); }
+.review-sent p { margin: 2px 0 0; font-size: 0.92rem; color: var(--text); }
+
+.qr-box { display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--radius-sm); background: #fff; border: 1px solid var(--line-strong); text-decoration: none; color: var(--navy); box-shadow: var(--shadow-sm); transition: transform 0.15s, border-color 0.15s; }
+.qr-box:hover { transform: translateY(-2px); border-color: var(--blue); color: var(--navy); }
+.qr-box--compact { margin-top: 14px; }
+.qr-box__text { display: grid; line-height: 1.25; text-align: left; }
+.qr-box__text strong { display: inline-flex; align-items: center; gap: 5px; font-size: 0.84rem; color: var(--navy); }
+.qr-box__text strong svg { color: var(--accent); fill: currentColor; width: 0.95em; height: 0.95em; }
+.qr-box__text small { font-size: 0.74rem; color: var(--text); }
+.qr-svg { display: block; border-radius: 6px; flex: none; }
+
+.qr-corner { position: fixed; right: 14px; bottom: 14px; z-index: 55; background: rgba(255, 255, 255, 0.96); border: 1px solid var(--line-strong); border-radius: 14px; padding: 8px; box-shadow: var(--shadow); backdrop-filter: blur(8px); }
+.qr-corner__close { position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line-strong); background: #fff; color: var(--navy); display: grid; place-items: center; cursor: pointer; font-size: 0.78rem; padding: 0; }
+.qr-corner__link { display: grid; justify-items: center; gap: 4px; text-decoration: none; color: var(--navy); }
+.qr-corner__cap { display: inline-flex; align-items: center; gap: 3px; font-size: 0.7rem; font-weight: 800; color: var(--blue); }
+.qr-corner__cap svg { width: 0.85em; height: 0.85em; fill: var(--accent); color: var(--accent); }
+
 /* ---------- Print ---------- */
-@media print { .nav, .skip, .lightbox, .owner-pop, .splash, .flash { display: none !important; } .reveal { opacity: 1; transform: none; } [data-anim] { opacity: 1 !important; transform: none !important; filter: none !important; } .w > span { transform: none !important; } }
+@media print { .nav, .skip, .lightbox, .owner-pop, .splash, .flash, .qr-corner { display: none !important; } .reveal { opacity: 1; transform: none; } [data-anim] { opacity: 1 !important; transform: none !important; filter: none !important; } .w > span { transform: none !important; } }
 
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {

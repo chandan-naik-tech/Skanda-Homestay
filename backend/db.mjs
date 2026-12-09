@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const LOCAL_CONTENT_FILE = join(here, 'site-content.local.json');
+export const LOCAL_REVIEWS_FILE = join(here, 'reviews.local.json');
 
 const schemaPromises = new Map();
 
@@ -67,6 +68,18 @@ export function ensureSchema(sql, cacheKey = 'default') {
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
       `;
+      await sql`
+        CREATE TABLE IF NOT EXISTS reviews (
+          id BIGSERIAL PRIMARY KEY,
+          name TEXT NOT NULL,
+          rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+          stay TEXT NOT NULL DEFAULT '',
+          text TEXT NOT NULL,
+          ip TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `;
+      await sql`CREATE INDEX IF NOT EXISTS idx_reviews_created_at ON reviews (created_at DESC)`;
     })().catch((err) => {
       schemaPromises.delete(cacheKey);
       throw err;
@@ -174,5 +187,82 @@ export async function resetSiteContent({ env = process.env, sqlClient, localFile
   }
   await ensureSchema(client.sql, client.cacheKey);
   await client.sql`DELETE FROM site_content WHERE id = 'main'`;
+  return true;
+}
+
+function readLocalReviews(localFile) {
+  if (!localFile || !existsSync(localFile)) return [];
+  try {
+    const parsed = JSON.parse(readFileSync(localFile, 'utf8'));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch { return []; }
+}
+
+/** Lists customer reviews newest first (starts empty; no demo data). */
+export async function listReviews({ env = process.env, sqlClient, localFile = LOCAL_REVIEWS_FILE, limit = 200 } = {}) {
+  const client = getSql(env, sqlClient);
+  if (!client) {
+    return { source: localFile ? 'local' : 'none', reviews: readLocalReviews(localFile) };
+  }
+  await ensureSchema(client.sql, client.cacheKey);
+  const rows = await client.sql`
+    SELECT id, name, rating, stay, text, created_at
+    FROM reviews
+    ORDER BY created_at DESC, id DESC
+    LIMIT ${limit}
+  `;
+  return {
+    source: 'neon',
+    reviews: rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      rating: Number(r.rating),
+      stay: r.stay || '',
+      text: r.text,
+      created_at: r.created_at,
+    })),
+  };
+}
+
+/** Saves a validated customer review to Neon PostgreSQL (or local file fallback). */
+export async function saveReview(review, { env = process.env, ip = 'unknown', sqlClient, localFile = LOCAL_REVIEWS_FILE } = {}) {
+  const client = getSql(env, sqlClient);
+  if (!client) {
+    if (!localFile) return null;
+    const existing = readLocalReviews(localFile);
+    const created = {
+      id: Date.now(),
+      name: review.name,
+      rating: review.rating,
+      stay: review.stay || '',
+      text: review.text,
+      created_at: new Date().toISOString(),
+    };
+    writeFileSync(localFile, JSON.stringify([created, ...existing], null, 2), 'utf8');
+    return created;
+  }
+  await ensureSchema(client.sql, client.cacheKey);
+  const rows = await client.sql`
+    INSERT INTO reviews (name, rating, stay, text, ip)
+    VALUES (${review.name}, ${review.rating}, ${review.stay || ''}, ${review.text}, ${ip})
+    RETURNING id, name, rating, stay, text, created_at
+  `;
+  const r = rows[0];
+  return r ? { id: r.id, name: r.name, rating: Number(r.rating), stay: r.stay || '', text: r.text, created_at: r.created_at } : null;
+}
+
+/** Deletes a customer review by ID (admin action). */
+export async function deleteReview(id, { env = process.env, sqlClient, localFile = LOCAL_REVIEWS_FILE } = {}) {
+  const cleanId = Number(id);
+  if (!Number.isFinite(cleanId)) return false;
+  const client = getSql(env, sqlClient);
+  if (!client) {
+    if (!localFile || !existsSync(localFile)) return false;
+    const next = readLocalReviews(localFile).filter((r) => Number(r.id) !== cleanId);
+    writeFileSync(localFile, JSON.stringify(next, null, 2), 'utf8');
+    return true;
+  }
+  await ensureSchema(client.sql, client.cacheKey);
+  await client.sql`DELETE FROM reviews WHERE id = ${cleanId}`;
   return true;
 }
